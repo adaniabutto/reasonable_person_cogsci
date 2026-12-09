@@ -26,3 +26,8 @@ for (const [from, to] of routes) {
   await cp(path.join(root, from), path.join(dist, to), { recursive: true, filter: skip })
   console.log(`${from} -> /${to}/`)
 }
+
+// code shared by all six experiments; each index.html loads ../../shared/study-shared.js
+const shared = 'docs/fully between-subjects/shared'
+await cp(path.join(root, shared), path.join(dist, 'shared'), { recursive: true, filter: skip })
+console.log(`${shared} -> /shared/`)

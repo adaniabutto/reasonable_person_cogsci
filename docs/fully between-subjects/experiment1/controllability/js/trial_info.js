@@ -105,6 +105,8 @@ var trial_info = [
     {
         // Version 3: Blake and Cameron's gender are omitted
         name: "Blake_control",
+        // the demographic this version leaves out; drives the extra endorse item and the recall page
+        omitted_feature: "gender",
         image: "characters/Blake.png",
         story: `<p>
             &emsp;&emsp;
@@ -244,6 +246,8 @@ var trial_info = [
     {
         // Version 3: Race information is omitted (diverges from original story)
         name: "Jamie_control",
+        // the demographic this version leaves out; drives the extra endorse item and the recall page
+        omitted_feature: "race",
         image: "characters/Jamie.png",
         story: `<p>
             &emsp;&emsp;
@@ -382,6 +386,8 @@ var trial_info = [
     {
         // Version 3: Age information is omitted (control)
         name: "Jordan_control",
+        // the demographic this version leaves out; drives the extra endorse item and the recall page
+        omitted_feature: "age",
         image: "characters/Jordan.png",
         story: `<p>
             &emsp;&emsp;

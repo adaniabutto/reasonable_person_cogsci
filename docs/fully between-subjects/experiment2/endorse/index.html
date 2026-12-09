@@ -32,6 +32,8 @@
     <script src='js/intro.js'></script>
     <script src='js/feedback-demographics.js'></script>
     <script src='js/trial_info.js'></script>
+    <!-- recall pages, download page, progress bar: shared by all six experiments -->
+    <script src='../../shared/study-shared.js'></script>
 
 </head>
 
@@ -83,19 +85,22 @@
     // and keeps its character images in images/characters/
     for (const t of selected_stories) {
         t.person_features = t.person_features || t.features.non_actions.map(f => 'person who ' + f[1]);
+        // a control story gets one more item about the feature it leaves out
+        // ("a reasonable person of Blake's gender"), shuffled in with the others,
+        // so it has as many items as the other versions of that story
+        if (t.omitted_feature) t.person_features = t.person_features.concat(StudyShared.omittedEndorseItem(t));
         t.image = t.image.replace(/^characters\//, 'images/characters/');
     }
+
+    // control versions leave out one demographic (omitted_feature in trial_info.js)
+    const control_stories = selected_stories.filter(t => t.omitted_feature);
 
     // -----------------------------------------------------
     // progress bar helper
     // -----------------------------------------------------
-    // 3 pages per story, plus intro and feedback
-    const progressIncrement = 1 / (selected_stories.length * 3 + 2);
-
-    function updateProgress() {
-        var prog = jsPsych.getProgressBarCompleted();
-        jsPsych.setProgressBar(prog + progressIncrement);
-    }
+    // the number of pages is counted once the timeline is built (see "compile timeline")
+    const progress = StudyShared.progressBar(jsPsych);
+    const updateProgress = progress.step;
 
     // -----------------------------------------------------
     // consent, instructions
@@ -141,6 +146,11 @@
         ],
         randomize_order: true,
     };
+
+    // -----------------------------------------------------
+    // recall pages: one per control story, after all stories, before demographics
+    // -----------------------------------------------------
+    const recall_pages = StudyShared.recallPages(jsPsych, control_stories, { on_finish: updateProgress });
     
     // -----------------------------------------------------
     // save data 
@@ -198,7 +208,8 @@
         filename: `${prolific_id}_participant.csv`,
         data_string: () => {
             const time = TimeMe.getTimeOnPageInSeconds('page');
-            const data = jsPsych.data.get().filter({trial_type: 'survey-html-form'}).values()[0]['response'];
+            // pick the demographics page by name: the recall pages use the same survey plugin
+            const data = jsPsych.data.get().filter({trial: 'demographics'}).values()[0]['response'];
             const participant = [
                 prolific_id,
                 `"${data.feedback || ""}"`,
@@ -220,12 +231,38 @@
 
 
     // -----------------------------------------------------
+    // download page: the participant's full data as one .csv (last page)
+    // -----------------------------------------------------
+    const participant_id = prolific_id || jsPsych.randomization.randomID(10);
+
+    // one row per item on a measure page, in the order shown: { feature, feature_order, response, item_type }
+    function rating_rows(page, story) {
+        const omitted_item = story.omitted_feature ? StudyShared.omittedEndorseItem(story) : null;
+        return page.question_order.map((f, i) => ({
+            feature: page.features[f],
+            feature_order: i,
+            response: page.response[f],
+            item_type: f === 0 ? 'generic_person'
+                : page.features[f] === omitted_item ? 'omitted_feature'
+                : 'story_feature',
+        }));
+    }
+
+    const download_page = StudyShared.downloadPage(jsPsych, {
+        measure: 'endorse',
+        participant_id: participant_id,
+        stories: selected_stories,
+        rating_rows: rating_rows,
+    });
+
+    // -----------------------------------------------------
     // compile timeline
     // -----------------------------------------------------
     let timeline = [];
     timeline.push(preload_trial);
     timeline.push({...intro, on_finish: updateProgress});
     timeline.push(trials);
+    timeline.push(...recall_pages);
     timeline.push({
         ...feedback_demographics,
         on_finish: (data) => {
@@ -233,8 +270,16 @@
             updateProgress();
         }
     });
-    timeline.push(save_trial_data);
-    timeline.push(save_participant_data);
+    // DataPipe saving only runs once experiment_id is filled in: with an empty id the
+    // save step stops with an error and the page never moves on to the download page
+    timeline.push({
+        timeline: [save_trial_data, save_participant_data],
+        conditional_function: () => experiment_id !== '',
+    });
+    timeline.push(download_page);
+
+    // pages that move the progress bar: intro, each story's pages, recall pages, demographics
+    progress.setTotal(1 + selected_stories.length * trials.timeline.length + recall_pages.length + 1);
 
     // -----------------------------------------------------
     // run timeline 
