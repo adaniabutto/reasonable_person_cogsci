@@ -29,6 +29,7 @@
     <script src='js/intro.js'></script>
     <script src='js/feedback-demographics.js'></script>
     <script src='js/trial_info.js'></script>
+    <script src='../../shared/study-common.js'></script>
 
 </head>
 
@@ -79,13 +80,11 @@
     // -----------------------------------------------------
     // progress bar helper
     // -----------------------------------------------------
-    // 3 pages per story, plus intro and feedback
-    const progressIncrement = 1 / (selected_stories.length * 3 + 2);
-
-    function updateProgress() {
-        var prog = jsPsych.getProgressBarCompleted();
-        jsPsych.setProgressBar(prog + progressIncrement);
-    }
+    // total pages = intro + (story, attention check, measure) per story
+    //               + one recall page per control story + demographics
+    const control_stories = StudyCommon.controlStories(selected_stories);
+    const total_pages = 1 + selected_stories.length * 3 + control_stories.length + 1;
+    const updateProgress = StudyCommon.progressTracker(jsPsych, total_pages);
 
     // -----------------------------------------------------
     // preload
@@ -133,80 +132,17 @@
     };
 
     // -----------------------------------------------------
-    // save data
+    // combined .csv download (offered after the demographics page)
     // -----------------------------------------------------
-    const prolific_id = jsPsych.data.getURLVariable('PROLIFIC_PID');
-    const experiment_id = '';
-
-    const save_trial_data = {
-        type: jsPsychPipe,
-        action: 'save',
-        experiment_id: experiment_id,
-        filename: `${prolific_id}_trials.csv`,
-        data_string: () => {
-            let rows = [];
-            let story_order = 0;
-
-            for (const trialPage of jsPsych.data.get().filter({ "trial_type": "normality" }).values()) {
-                // Get attention check response (if it exists)
-                let attention_response = '';
-                for (const attentionCheckPage of jsPsych.data.get().filter({ task: "attention_check", name: trialPage.name }).values()) {
-                    attention_response = attentionCheckPage.response;
-                }
-
-                // Loop through each feature in this trial
-                for (let i = 0; i < trialPage.questions.length; i++) {
-                    const featureIndex = trialPage.question_order[i];
-                    const feature = trialPage.questions[featureIndex];
-                    const response = trialPage.response['Q' + featureIndex];
-
-                    rows.push([
-                        prolific_id,
-                        attention_response,
-                        `"${feature}"`,
-                        i,
-                        response,
-                        trialPage.name,
-                        story_order,
-                        version_of[trialPage.name]
-                    ].join(','));
-                }
-                story_order += 1;
-            }
-
-            const header = 'id,attention_response,feature,feature_order,response,story_name,story_order,story_version';
-            const trials_csv = [header, ...rows].join('\n');
-            console.log(trials_csv);
-            return trials_csv;
-        }
-    };
-
-    const save_participant_data = {
-        type: jsPsychPipe,
-        action: 'save',
-        experiment_id: experiment_id,
-        filename: `${prolific_id}_participant.csv`,
-        data_string: () => {
-            const time = TimeMe.getTimeOnPageInSeconds('page');
-            const data = jsPsych.data.get().filter({trial_type: 'survey-html-form'}).values()[0]['response'];
-            const participant = [
-                prolific_id,
-                `"${data.feedback || ""}"`,
-                data.age || "",
-                data.gender || "",
-                data.race || "",
-                `"${data.ethnicity || ""}"`,
-                time,
-                data.jury_eligible || "",
-                data.jury_served || "",
-                `"${data.hypothesis || ""}"`
-            ].join(',');
-            const header = 'id,feedback,age,gender,race,ethnicity,time,jury_eligible,jury_served,hypothesis';
-            const participant_csv = header + '\n' + participant;
-            console.log(participant_csv);
-            return participant_csv;
-        }
-    };
+    const download_data = StudyCommon.downloadPage(jsPsych, {
+        measure: 'normality',
+        stories: selected_stories,
+        extractRows: (trialPage) => trialPage.question_order.map((featureIndex, i) => ({
+            feature: trialPage.questions[featureIndex],
+            feature_order: i,
+            response: trialPage.response['Q' + featureIndex],
+        })),
+    });
 
     // -----------------------------------------------------
     // compile timeline
@@ -215,6 +151,9 @@
     timeline.push(preload_trial);
     timeline.push({...intro, on_finish: updateProgress});
     timeline.push(trials);
+    if (control_stories.length > 0) {
+        timeline.push(StudyCommon.recallTimeline(jsPsych, control_stories, { updateProgress, storyLayout: 'default' }));
+    }
     timeline.push({
         ...feedback_demographics,
         on_finish: (data) => {
@@ -222,8 +161,7 @@
             updateProgress();
         }
     });
-    timeline.push(save_trial_data);
-    timeline.push(save_participant_data);
+    timeline.push(download_data);
 
     // -----------------------------------------------------
     // run timeline

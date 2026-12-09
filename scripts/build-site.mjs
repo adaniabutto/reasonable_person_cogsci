@@ -22,6 +22,9 @@ await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
 await cp(path.join(root, 'site'), dist, { recursive: true, filter: skip })
 
+// code shared by all six experiments (each index.html loads ../../shared/study-common.js)
+await cp(path.join(root, 'docs/fully between-subjects/shared'), path.join(dist, 'shared'), { recursive: true, filter: skip })
+
 for (const [from, to] of routes) {
   await cp(path.join(root, from), path.join(dist, to), { recursive: true, filter: skip })
   console.log(`${from} -> /${to}/`)
