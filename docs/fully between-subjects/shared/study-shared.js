@@ -14,9 +14,9 @@ var StudyShared = (function () {
     // -----------------------------------------------------
     // 1. omitted features
     // -----------------------------------------------------
-    // The word participants see. Race is shown as "ethnicity"; its answer options on the
+    // The word participants see. Race is shown as "race"; its answer options on the
     // recall page are the race options from the demographics survey.
-    const FEATURE_WORD = { age: 'age', gender: 'gender', race: 'ethnicity' };
+    const FEATURE_WORD = { age: 'age', gender: 'gender', race: 'race' };
 
     function featureWord(story) {
         return FEATURE_WORD[story.omitted_feature];
@@ -105,10 +105,10 @@ var StudyShared = (function () {
             storyBlock(story) +
             '<div style="max-width: 700px; margin: 10px auto 30px auto; text-align: left; line-height: 1.8em;">' +
             // the "had a guess" question always comes before the specific question
-            question('I had a guess what ' + whose + ' was:') +
+            question('Did you have a guess about what ' + whose + ' was?') +
             radio('recall_had_guess', 'recall_had_guess_yes', 'Yes', 'Yes') +
             radio('recall_had_guess', 'recall_had_guess_no', 'No', 'No') +
-            question('It mattered to me what ' + whose + ' was:') +
+            question('Did it matter to you what ' + whose + ' was?') +
             radio('recall_mattered', 'recall_mattered_yes', 'Yes', 'Yes') +
             radio('recall_mattered', 'recall_mattered_no', 'No', 'No') +
             question('What ' + word + ' do you think ' + story.name + ' was?') +

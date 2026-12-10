@@ -65,8 +65,8 @@ var trial_info = [
             He has red hair and is a timid but organized person.
             He enjoys collecting vinyl records and oil painting.
             <br> &emsp;&emsp;
-            Blake and his husband Franklin have been married for five years.
-            Two years ago, Franklin spent four months in jail for physically abusing Blake.
+            Blake and his husband Cameron have been married for five years.
+            Two years ago, Cameron spent four months in jail for physically abusing Blake.
             After that, they started going to couples therapy and for a while their relationship improved.
             <br> &emsp;&emsp;
             Recently, however, Cameron has been acting more violent towards Blake when drunk,
@@ -113,8 +113,8 @@ var trial_info = [
             Blake is 34 years old, White, and works as a software engineer.
             Blake has red hair and is a timid but organized person, enjoying oil painting and collecting vinyl records.
             <br> &emsp;&emsp;
-            Blake and their spouse Franklin have been married for five years.
-            Two years ago, Franklin spent four months in jail for physically abusing Blake.
+            Blake and their spouse Cameron have been married for five years.
+            Two years ago, Cameron spent four months in jail for physically abusing Blake.
             After that, they started going to couples therapy and for a while their relationship improved.
             <br> &emsp;&emsp;
             Recently, however, Cameron has been acting more violent towards Blake when drunk,
@@ -123,7 +123,7 @@ var trial_info = [
             at Blake that they were going to kill Blake someday.
             Blake became very scared and ran into their bedroom to hide.
             Cameron followed and started hitting Blake.
-            Out of panic, Blake grabbed the loaded, licensed revolver that Franklin kept
+            Out of panic, Blake grabbed the loaded, licensed revolver that Cameron kept
             under the bed and shot Cameron. Cameron died in the hospital three hours later.
             </p>`,
             "attention_check": "Blake previously suffered physical abuse in their marriage.<br><br>",
