@@ -14,7 +14,7 @@ var StudyShared = (function () {
     // -----------------------------------------------------
     // 1. omitted features
     // -----------------------------------------------------
-    // The word participants see. Race is shown as "race"; its answer options on the
+    // The word participants see. answer options on the
     // recall page are the race options from the demographics survey.
     const FEATURE_WORD = { age: 'age', gender: 'gender', race: 'race' };
 
@@ -167,13 +167,15 @@ var StudyShared = (function () {
     // One long table. Every row repeats the participant's demographics.
     //   row_type "rating":         one row per item on a story's measure page
     //   row_type "control_recall": one row per recall page (control stories only)
+    //   row_type "page_time":      one row per page the participant saw, in order, with its time in seconds
     // item_type marks the extra endorse item as "omitted_feature".
     const COLUMNS = [
         'id', 'measure', 'row_type',
         'story_name', 'story_version', 'story_order', 'omitted_feature', 'attention_response',
         'item_type', 'feature', 'feature_order', 'response',
         'recall_had_guess', 'recall_mattered', 'recall_answer',
-        'age', 'gender', 'race', 'ethnicity', 'jury_eligible', 'jury_served', 'time',
+        'page', 'page_order', 'page_seconds',
+        'age', 'gender', 'race', 'ethnicity', 'jury_eligible', 'jury_served',
         'feedback', 'hypothesis',
     ];
 
@@ -183,7 +185,30 @@ var StudyShared = (function () {
         return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
 
-    // config: { measure, participant_id, stories, rating_rows, time }
+    // Time on each page. jsPsych stamps every page with the moment it closed (time_elapsed, in ms
+    // since the experiment started), so a page's time is the gap since the page before it closed.
+    // This is clock time: a page left open while the participant is away counts in full.
+    function pageTimes(data, measure) {
+        const pageName = (d) => {
+            if (d.trial_type === 'story') return 'story';
+            if (d.task === 'attention_check') return 'attention_check';
+            if (d.trial_type === measure) return 'measure';
+            if (d.task === 'control_recall') return 'control_recall';
+            if (d.trial === 'demographics') return 'demographics';
+            if (d.trial_type === 'html-button-response') return 'intro';
+            return null; // loading images and saving data are not pages
+        };
+        const pages = [];
+        let previous = 0;
+        for (const d of data.values()) {
+            const page = pageName(d);
+            if (page) pages.push({ page: page, name: d.name, seconds: Math.round(d.time_elapsed - previous) / 1000 });
+            previous = d.time_elapsed;
+        }
+        return pages;
+    }
+
+    // config: { measure, participant_id, stories, rating_rows }
     //   rating_rows(page, story) turns one measure page's data into
     //   [{ feature, feature_order, response, item_type }, ...]
     function buildCsv(jsPsych, config) {
@@ -198,7 +223,6 @@ var StudyShared = (function () {
             ethnicity: demo.ethnicity,
             jury_eligible: demo.jury_eligible,
             jury_served: demo.jury_served,
-            time: config.time,
             feedback: demo.feedback,
             hypothesis: demo.hypothesis,
         };
@@ -235,6 +259,20 @@ var StudyShared = (function () {
             }));
         }
 
+        pageTimes(data, config.measure).forEach((p, i) => {
+            const story = p.name ? story_by_name[p.name] : undefined;
+            rows.push(Object.assign({}, participant, {
+                row_type: 'page_time',
+                story_name: p.name,
+                story_version: story && story.version,
+                story_order: p.name ? story_order[p.name] : undefined,
+                omitted_feature: story && story.omitted_feature,
+                page: p.page,
+                page_order: i,
+                page_seconds: p.seconds,
+            }));
+        });
+
         return [COLUMNS.join(',')]
             .concat(rows.map((row) => COLUMNS.map((c) => csvCell(row[c])).join(',')))
             .join('\n');
@@ -266,10 +304,8 @@ var StudyShared = (function () {
             choices: [],
             on_load: () => {
                 jsPsych.setProgressBar(1);
-                // time on task is taken when this page opens, i.e. right after the demographics survey
-                const time = typeof TimeMe !== 'undefined' ? TimeMe.getTimeOnPageInSeconds('page') : '';
                 document.getElementById('download-data').addEventListener('click', () => {
-                    const csv = buildCsv(jsPsych, Object.assign({}, config, { time: time }));
+                    const csv = buildCsv(jsPsych, config);
                     saveFile('reasonable_person_' + config.measure + '_' + config.participant_id + '.csv', csv);
                     document.getElementById('download-note').style.visibility = 'visible';
                 });
