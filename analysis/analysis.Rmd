@@ -1,6 +1,8 @@
 ---
-title: "How to make a reasonable person"
-date: "May 8, 2026"
+title: "The Ordinary People of the United States v. The Reasonable Person"
+subtitle: "Factors That Shape How American Lay Jurors Think About and Apply the 'Reasonable Person' Standard"
+date: "December 31, 2026"
+authors: Adani Abutto, Sarah Wu
 output:
   bookdown::html_document2:
     toc: true
@@ -9,6 +11,10 @@ output:
     theme: cosmo
     highlight: tango
 ---
+
+# Code by Wu et al. (2026)
+
+| The code below was imported from <https://github.com/cicl-stanford/reasonable_person_cogsci/> on December 29, 2026.
 
 ```{r setup, include = F, message = F, warning = F}
 require(knitr)         # for knitting  
@@ -47,7 +53,7 @@ figures_dir = '../figures/'
 set.seed(1)
 ```
 
-# Helper functions
+## Helper functions
 
 ```{r}
 feature_types = c('generic', 'demographics', 'dispositions', 'actions')
@@ -85,7 +91,7 @@ condition_titles = c(
 attention.key = read_csv(str_c(data_dir, 'attention_key.csv'))
 ```
 
-## Rounding
+### Rounding
 
 ```{r include = F}
 # round percentages ensuring they sum to 100% using largest remainder method
@@ -100,7 +106,7 @@ round_percent = function(x) {
 }
 ```
 
-## Demographics
+### Demographics
 
 ```{r include = F}
 print_demographics = function(data) {
@@ -128,7 +134,7 @@ print_demographics = function(data) {
 }
 ```
 
-## Process data
+### Process data
 
 ```{r}
 get_tense = function(condition) {
@@ -183,11 +189,11 @@ process_data = function(condition, data_dir, shift = 0) {
 }
 ```
 
-# Experiment 1
+## Experiment 1
 
-## Data
+### Data
 
-### Relevance
+#### Relevance
 
 ```{r}
 c(data.rel, data.rel.participants) %<-%
@@ -198,7 +204,7 @@ data.rel.participants %>%
   datatable(rownames = F)
 ```
 
-### Controllability
+#### Controllability
 
 ```{r}
 c(data.ctrl, data.ctrl.participants) %<-%
@@ -209,7 +215,7 @@ data.ctrl.participants %>%
   datatable(rownames = F)
 ```
 
-### Normality
+#### Normality
 
 ```{r}
 c(data.norm, data.norm.participants) %<-%
@@ -220,7 +226,7 @@ data.norm.participants %>%
   datatable(rownames = F)
 ```
 
-## Demographics
+### Demographics
 
 ```{r}
 print_demographics(data.ctrl.participants %>%
@@ -228,9 +234,9 @@ print_demographics(data.ctrl.participants %>%
                      rbind(data.rel.participants))
 ```
 
-## Analysis
+### Analysis
 
-### Marginal means
+#### Marginal means
 
 ```{r}
 # combine predictor data with factors
@@ -260,7 +266,7 @@ predictor_summary_emm %>%
   select(condition, feature_type, mean, CI)
 ```
 
-### Pairwise differences
+#### Pairwise differences
 
 ```{r}
 predictor_emm_by_condition = emmeans(predictor_model, ~ feature_type | condition)
@@ -268,7 +274,7 @@ predictor_contrasts = pairs(predictor_emm_by_condition, adjust = "bonferroni")
 summary(predictor_contrasts)
 ```
 
-## Figures
+### Figures
 
 ```{r fig.width = 5, fig.height = 3}
 ggplot(data = predictor_summary_emm,
@@ -310,11 +316,11 @@ ggplot(data = predictor_summary_emm,
 #        width = 5, height = 3)
 ```
 
-# Experiment 2
+## Experiment 2
 
-## Data
+### Data
 
-### Undo
+#### Undo
 
 ```{r}
 c(data.undo, data.undo.participants) %<-%
@@ -325,7 +331,7 @@ data.undo.participants %>%
   datatable(rownames = F)
 ```
 
-### Same
+#### Same
 
 ```{r}
 c(data.same, data.same.participants) %<-%
@@ -336,7 +342,7 @@ data.same.participants %>%
   datatable(rownames = F)
 ```
 
-### Different
+#### Different
 
 ```{r}
 c(data.diff, data.diff.participants) %<-%
@@ -347,7 +353,7 @@ data.diff.participants %>%
   datatable(rownames = F)
 ```
 
-### Endorse
+#### Endorse
 
 ```{r}
 c(data.endorse, data.endorse.participants) %<-%
@@ -358,7 +364,7 @@ data.endorse.participants %>%
   datatable(rownames = F)
 ```
 
-## Demographics
+### Demographics
 
 ```{r}
 print_demographics(data.undo.participants %>%
@@ -367,9 +373,9 @@ print_demographics(data.undo.participants %>%
                      rbind(data.endorse.participants))
 ```
 
-## Analysis
+### Analysis
 
-### Descriptive statistics
+#### Descriptive statistics
 
 Selection rates (undo, same, different):
 
@@ -430,7 +436,7 @@ data.endorse %>%
   )
 ```
 
-### Models
+#### Models
 
 ```{r}
 data.modeling = bind_rows(data.undo, data.same, data.diff, data.endorse) %>%
@@ -450,7 +456,7 @@ data.modeling = bind_rows(data.undo, data.same, data.diff, data.endorse) %>%
          id = factor(id))
 ```
 
-#### Fitting models
+##### Fitting models
 
 ```{r}
 fit.undo = brm(
@@ -493,7 +499,7 @@ fit.endorse = brm(
 )
 ```
 
-#### Model coefficients
+##### Model coefficients
 
 ```{r}
 # extract fixed effects and convert to odds ratios
@@ -523,7 +529,7 @@ CI_95_all = undo_CI_95 %>%
 CI_95_all
 ```
 
-#### Model predictions
+##### Model predictions
 
 ```{r}
 get_binary_pred_actual = function(fit, condition_name) {
@@ -570,9 +576,9 @@ model_metrics = model_predictions %>%
   mutate(label = sprintf("RMSE = %.2f\nR = %.2f", rmse, r))
 ```
 
-## Figures
+### Figures
 
-### Example (Nadia)
+#### Example (Nadia)
 
 Aesthetics:
 
@@ -744,9 +750,9 @@ p1 + p2 + p3 + p4 + p5 + p6 + p7 +
 #        width = 11, height = 5)
 ```
 
-### Aggregate results
+#### Aggregate results
 
-#### Selection barplots
+##### Selection barplots
 
 For undo, same, and different conditions only.
 
@@ -914,7 +920,7 @@ p_selections = ggplot() +
         panel.spacing = unit(1, "lines"))
 ```
 
-#### Endorse density plot
+##### Endorse density plot
 
 ```{r}
 data.endorse.summary = as.data.frame(
@@ -961,7 +967,7 @@ p_endorse = ggplot(data.endorse,
         plot.margin = margin(0, 0, 0, 0.5, unit = "lines"))
 ```
 
-#### Coefficient plots
+##### Coefficient plots
 
 Odds ratios (for undo, same, and different):
 
@@ -1036,7 +1042,7 @@ p_coeff = ggplot(CI_95_all %>%
         plot.margin = margin(0.3, 0, 0, 1, unit = "lines"))
 ```
 
-#### Model scatterplots
+##### Model scatterplots
 
 Undo, same, and different conditions:
 
@@ -1105,7 +1111,7 @@ p_scatter_right = ggplot(model_predictions %>%
         plot.margin = margin(0.3, 0, 0, 1, unit = "lines"))
 ```
 
-#### Combining plots
+##### Combining plots
 
 ```{r fig.height = 6, fig.width = 11}
 (p_selections + (p_endorse / plot_spacer() + plot_layout(heights = c(20, 1))) +
@@ -1116,25 +1122,84 @@ p_scatter_right = ggplot(model_predictions %>%
     plot_layout(nrow = 1, widths = c(3.5, 1))) +
   plot_layout(heights = c(1.25, 1, 2.5))
 
-# ggsave(str_c(figures_dir, "exp2.pdf"),
-#        width = 11, height = 6)
+ggsave(str_c(figures_dir, "exp2.pdf"),
+       width = 11, height = 6)
 ```
 
-# Exploratory
+------------------------------------------------------------------------------------------
 
-## Association between respondent features and defendant features
+------------------------------------------------------------------------------------------
 
-There are 3 relevant features that vary within the vignettes:
+------------------------------------------------------------------------------------------
 
-**Race/ethnicity:** asian, black, multiracial, native american, white
+# Code by Abutto, A. (2026)
 
-**Gender:** female vs male
+> The code below was added between November and December 2026.
 
-**Age:** [minor]{.underline} (10 years old) vs [adult]{.underline} (19 years old, 24 years
-old, 26 years old, 27 years old, 32 years old, 34 years old, 43 years old, 45 years old)
-vs [senior *(*]{.underline}68 years old)
+## Study 1: Exploratory Analysis of Juror-Specific Features
 
-## ALL Vignettes - 
+### RESPONDENT demographic features
+
+All respondents were asked to indicate their:
+
+- gender (female, male, non-binary)
+
+- age (numerical scale from 18-100)
+
+- race: Asian, Black, White, American Indian/Alaska Native, other/multiracial
+
+(respondents also indicated their ethnicity as Hispanic versus Non-Hispanic; this
+information is not included in the analyses below)
+
+```{r}
+
+print_demographics(data.ctrl.participants %>%
+                     rbind(data.norm.participants) %>%
+                     rbind(data.rel.participants))
+
+```
+
+```{r}
+
+print_demographics(data.undo.participants %>%
+                     rbind(data.same.participants) %>%
+                     rbind(data.diff.participants) %>%
+                     rbind(data.endorse.participants))
+
+```
+
+### DEFENDANT demographic features
+
+All respondents read vignettes involving various protagonists that varied in their
+demographics, including the defendants' race, gender, and age.
+
+The full range of demographics includes:
+
+```{r}
+
+data.all %>%
+  filter(feature_type == "demographics") %>%
+  select(feature_key) %>% 
+  unique()
+
+```
+
+Matching the respondent demographics, the main defendant demographics of interest include
+**race, gender, and age,** categorized as follows:
+
+**Race:** Asian, Black, White, Native American, multiracial
+
+**Gender:** Female, male
+
+**Age:** 10 years old, 19 years old, 24 years old, 26 years old, 27 years old, 32 years
+old, 34 years old, 43 years old, 45 years old, 68 years old
+
+(Omitting profession, health conditions, military status, marital status, weight,
+religion, and general physical features such as hair color)
+
+### Relevance of DEFENDANT features by vignette
+
+#### Relevance ratings for ALL vignettes
 
 ```{r}
 
@@ -1172,7 +1237,7 @@ data.all %>%
                                 "7")) +
   scale_color_manual(values = feature_type_colors) +
   theme(text = element_text(size = 20),
-        legend.position = "top",
+        legend.position = "none",
         axis.title.y = element_blank())
 
 ggsave(str_c(figures_dir, "relevance_ratings.png"),
@@ -1180,7 +1245,20 @@ ggsave(str_c(figures_dir, "relevance_ratings.png"),
 
 ```
 
-## Qian Vignette - RACE
+We can see that different demographics are judged to be most relevant depending on the
+vignette/case. Focusing on race, gender, and age, the following three stand out:
+
+- Respondents rated **age** most relevant in the **"Chris" vignette**
+
+- Respondents rated **race** most relevant in the **"Qian" vignette**
+
+- Respondents rated **gender** most relevant in the **"Nadia" vignette**
+
+- Vignettes where other demographics stand out, such as medical conditions/clinical
+  diagnoses in the "Alfred" vignette or profession such as in the "Darla" and "Melvin" and
+  "Tristan" vignettes are omitted in all subsequent analyses
+
+#### Relevance ratings for "Qian" vignette (race)
 
 ```{r}
 
@@ -1235,7 +1313,7 @@ ggsave(str_c(figures_dir, "QIAN_relevance_ratings.png"),
 
 ```
 
-## Nadia Vignette - GENDER
+#### Relevance ratings for "Nadia" vignette (gender)
 
 ```{r}
 
@@ -1290,7 +1368,7 @@ ggsave(str_c(figures_dir, "NADIA_relevance_ratings.png"),
 
 ```
 
-## Chris Vignette - AGE
+#### Relevance ratings for "Chris" vignette (age)
 
 ```{r}
 
@@ -1303,14 +1381,6 @@ data.chris =
   mutate(feature_key = fct_rev(fct_inorder(feature_key)))
 
 ```
-
-```{r}
-
-Hmisc::describe(data.chris)
-
-```
-
-### Controllability Plot (Figure 2)
 
 ```{r}
 
@@ -1371,7 +1441,9 @@ ggsave(str_c(figures_dir, "CHRIS_relevance_ratings.png"),
 
 ```
 
-### Overall Plot (Figure 3)
+## Other measures by DEFENDANT demographic
+
+#### All measures for "Chris" vignette (age)
 
 ```{r}
 
@@ -1544,10 +1616,6 @@ ggsave(str_c(figures_dir, "example_chris.pdf"),
        width = 11, height = 5)
 
 ```
-
-### Model plot (Figure 4)
-
-For undo, same, and different conditions only.
 
 ```{r}
 all_colors = c(feature_type_colors,
@@ -1911,8 +1979,6 @@ p_scatter_right = ggplot(model_predictions.chris %>%
         panel.spacing = unit(1, "lines"),
         plot.margin = margin(0.3, 0, 0, 1, unit = "lines"))
 ```
-
-#### Combining plots
 
 ```{r fig.height = 6, fig.width = 11}
 (p_selections + (p_endorse / plot_spacer() + plot_layout(heights = c(20, 1))) +
