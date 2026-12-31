@@ -1245,12 +1245,12 @@ data.all %>%
 Matching the respondent demographics, the main defendant demographics of interest include
 **race, gender, and age,** categorized as follows:
 
-**Race:** Asian, Black, White, Native American, multiracial
+**Race:** Asian (Qian), Black (N/A), White (Chris, Nadia), Native American (N/A),
+multiracial (N/A)
 
-**Gender:** Female, male
+**Gender:** Female (Nadia), male (Chris, Qian)
 
-**Age:** 10 years old, 19 years old, 24 years old, 26 years old, 27 years old, 32 years
-old, 34 years old, 43 years old, 45 years old, 68 years old
+**Age:** 10 years old (Chris), 27 years old (Qian), 32 years old (Nadia)
 
 (Omitting profession, health conditions, military status, marital status, weight,
 religion, and general physical features such as hair color)
@@ -1469,556 +1469,375 @@ ggsave(str_c(figures_dir, "CHRIS_relevance_ratings.png"),
 
 ```
 
-## Other measures by DEFENDANT demographic
-
-#### All measures for "Chris" vignette (age)
+## Step 1: Select stories with demographic features rated as most relevant
 
 ```{r}
 
-chris_ft_map = data.undo %>%
-  rbind(data.endorse) %>%
-  filter(story == 'Chris') %>%
-  distinct(feature_key, feature_type) %>%
-  mutate(color = feature_type_colors[as.numeric(feature_type)])
+# Descriptive statistics for the "relevance" measure
+# Run for each all of features in all three stories
+relevance.threestories =
+  bind_rows(Nadia = data.nadia_plot,
+            Qian = data.qian_plot,
+            Chris = data.chris_plot, .id = "story") %>%
+  filter(feature_type == "demographics")
 
-chris_ft_colors = setNames(chris_ft_map$color, chris_ft_map$feature_key)
+relevance.threestories
 
-chris_labels_plain = c(
-  'generic' = '(generic)',
-  'male' = 'male',
-  'white' = 'White',
-  '10 years old' = '10 years old',
-  'weigh 70 lbs' = 'weighs 70 lbs',
-  'average iq' = 'average iq',
-  'admire their father' = 'admires father',
-  'curious personality' = 'curious',
-  'enjoy play hide-and-seek' = 'enjoys hide-and-seek',
-  'enjoy swimming' = 'enjoys swimming',
-  'picky eater' = 'picky eater',
-  'invite friends over to play' = 'invited friends over to play',
-  'hide in hall closet' = 'hid in hall closet',
-  'find key in their father jacket pocket' = 'found key in fathers jacket pocket',
-  'open gun cabinet with key' = 'opened gun cabinet with key',
-  'pick up pistol to play with' = 'picked up pistol to play with')
+```
 
-# colored labels using element_markdown
-chris_labels = setNames(
-  paste0('<span style="color:',
-         chris_ft_colors[names(chris_labels_plain)],
-         '">**', chris_labels_plain, '**</span>'),
-  names(chris_labels_plain))
+## Step 2: Coding participant demographics
 
-chris_levels = rev(names(chris_labels))
+```{r}
+
+# First, match participant demographics to protagonist demographics
+targets =
+  c(Nadia = "female",
+    Qian = "asian",
+    Chris = "10 years old")
+
+data.match =
+  data.threestories %>%
+  filter(feature_key == targets[story]) %>%
+  mutate(match = case_when(
+    # gender: exclude non-binary / other
+    story == "Nadia" & gender == "Female" ~ 1,
+    story == "Nadia" & gender == "Male" ~ 0,
+    # race: exclude missing race
+    story == "Qian" & race == "White" ~ 0,
+    story == "Qian" & !is.na(race) ~ 1,
+    # age: code as distance in decades
+    story == "Chris" ~ (age - 10) / 10))
+
+```
+
+Plot of respondent age distance bins:
+
+```{r}
+
+plot1 =
+  data.match %>%
+  filter(story == "Chris") %>%
+  filter(condition == "relevance") %>%
+  ggplot(aes(x = match)) +
+  geom_histogram(binwidth = 1, boundary = 0,
+                 color = "white", fill = "gray40") +
+  scale_x_continuous(breaks = 0:7) +
+  labs(subtitle = "(Mis)match distribution for age",
+       y = "Participants (out of N = 50)",
+       x = "Match (coded as distance in decades)")
+
+```
+
+Plot of race match/mismatch:
+
+```{r}
+
+plot2 =
+  data.match %>%
+  filter(story == "Qian") %>%
+  filter(condition == "relevance") %>%
+  ggplot(aes(x = factor(match))) +
+  geom_bar() +
+  labs(subtitle = "(Mis)match distribution for race",
+       y = "Participants (out of N = 50)",
+       x = "Match (coded as binary)")
+
+```
+
+Plot of gender match/mismatch:
+
+```{r}
+
+plot3 =
+  data.match %>%
+  filter(story == "Nadia") %>%
+  filter(condition == "relevance") %>%
+  ggplot(aes(x = factor(match))) +
+  geom_bar() +
+  labs(subtitle = "(Mis)match distribution for Gender",
+  y = "Participants (out of N = 50)",
+  x = "Match (coded as binary)")
+
+```
+
+```{r fig.width = 12, fig.height = 4}
+
+plot =
+  plot1 +
+  plot2 +
+  plot3
+
+plot
+
+```
+
+## Step 3: Planned Contrasts
+
+```{r}
+
+# Each story's key demographic, and the defendant's action most critical to the harmful outcome (the action that directly caused the harm)
+key_features = tribble(
+  ~story,  ~demographic,     ~target,        ~critical_action,               ~critical_label,
+  "Qian",  "race", "asian",        "push wilson to ground",        "pushed Wilson to the ground",
+  "Nadia", "gender",         "female",       "shoot franklin with revolver", "shot Franklin with the revolver",
+  "Chris", "age",            "10 years old", "pick up pistol to play with",  "picked up a pistol to play with")
+
+# how relevant each action was rated on relevance
+data.threestories %>%
+  filter(condition == "relevance", feature_type == "actions") %>%
+  group_by(story, feature_key) %>%
+  summarise(mean_relevance = round(mean(response), 2), .groups = "drop") %>%
+  arrange(story, desc(mean_relevance))
 
 ```
 
 ```{r}
 
-# shared theme for individual condition panels
-chris_theme = theme(
-  text = element_text(size = 12),
-  plot.title = element_markdown(size = 12, hjust = 0.5),
-  legend.position = "none",
-  axis.title.y = element_blank(),
-  axis.text.y = element_blank(),
-  axis.ticks.y = element_blank(),
-  axis.text.x = element_text(size = 12),
-  panel.grid.major = element_line(linewidth = 0.3, color = "grey90"),
-  plot.margin = margin(0))
+median_gap =
+  data.threestories %>%
+  filter(story == "Chris") %>%
+  distinct(condition, id, age) %>%
+  summarise(median((age - 10) / 10, na.rm = T)) %>%
+  pull()
 
-# for relevance, controllability, and normality
-chris_pred_panel = function(data, cond) {
-  d = data %>%
-    filter(story == 'Chris', condition == cond) %>%
-    group_by(feature_key) %>%
-    summarise(mean = mean(response),
-              ci_low = mean_cl_boot(response)$ymin,
-              ci_high = mean_cl_boot(response)$ymax,
-              .groups = 'drop') %>%
-    mutate(feature_key = factor(feature_key, levels = chris_levels))
-  
-  ggplot(d, aes(x = mean, y = feature_key,
-                color = feature_key)) +
-    geom_pointrange(aes(xmin = ci_low, xmax = ci_high),
-                    size = 0.3, linewidth = 0.7) +
-    scale_x_continuous(name = "rating", limits = c(0.5, 7.5),
-                       breaks = c(1, 4, 7)) +
-    scale_y_discrete(limits = chris_levels,
-                     labels = chris_labels,
-                     drop = FALSE) +
-    scale_color_manual(values = chris_ft_colors) +
-    ggtitle(condition_titles[cond]) +
-    chris_theme
+data.coded =
+  data.threestories %>%
+  filter(story %in% key_features$story) %>%
+  left_join(key_features, by = "story") %>%
+  mutate(match = case_when(
+    story == "Nadia" & gender == "Female" ~ 1,
+    story == "Nadia" & gender == "Male" ~ 0,
+    story == "Qian" & race == "White" ~ 0,
+    story == "Qian" & !is.na(race) ~ 1,
+    story == "Chris" ~ (age - 10) / 10),
+    group = case_when(story != "Chris" & match == 1 ~ "match",
+                      story != "Chris" & match == 0 ~ "no match",
+                      story == "Chris" & match <= median_gap ~ "match",
+                      story == "Chris" ~ "no match"),
+    group = factor(group, levels = c("match", "no match")),
+    demographic = factor(demographic, levels = key_features$demographic)) %>%
+  filter(!is.na(match))
+
+match_colors = c("match" = "#26115E", "no match" = "#C25A7C")
+
+age_note = sprintf("For age, jurors are split at the median age gap to Chris (%.1f decades);\ncloser in age = match. The age test itself uses the continuous gap.", median_gap)
+
+theme_hyp = theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(),
+        panel.grid.major.x = element_blank(),
+        legend.position = "top",
+        strip.text = element_text(face = "bold"),
+        plot.caption = element_text(hjust = 0, color = "gray40"),
+        plot.background = element_rect(fill = "white", color = NA))
+
+```
+
+```{r}
+
+tests = tribble(
+  ~hypothesis, ~measure,    ~feature,          ~outcome,   ~predicted,
+  "H1",        "relevance", "target",          "rating",   "higher",
+  "H2",        "endorse",   "target",          "rating",   "higher",
+  "H3",        "endorse",   "generic",         "rating",   "lower",
+  "H4",        "same",      "critical_action", "selected", "higher",
+  "H5",        "different", "critical_action", "selected", "lower") %>%
+  crossing(story = key_features$story) %>%
+  left_join(key_features %>% select(story, demographic), by = "story") %>%
+  mutate(demographic = factor(demographic, levels = key_features$demographic),
+         # what the estimate compares: matchers vs non-matchers, or (age) per decade of age gap
+         predictor = if_else(story == "Chris", "age gap (per decade)", "match vs. no match")) %>%
+  arrange(hypothesis, demographic)
+
+# the responses for one test: one row per juror
+test_data = function(measure, feature, this_story) {
+  key = key_features %>% filter(story == this_story)
+  feature_key_wanted = switch(feature, target = key$target,
+                              critical_action = key$critical_action, generic = "generic")
+  data.coded %>% filter(condition == measure, story == this_story, feature_key == feature_key_wanted)
 }
 
-# for undo, same, and different
-chris_sel_panel = function(data, cond) {
-  d = data %>%
-    filter(story == 'Chris', condition == cond) %>%
-    group_by(feature_key) %>%
-    summarise(mean = mean(response),
-              ci_low = mean_cl_boot(response)$ymin,
-              ci_high = mean_cl_boot(response)$ymax,
-              .groups = 'drop') %>%
-    mutate(feature_key = factor(feature_key, levels = chris_levels))
-  
-  ggplot(d, aes(x = mean,
-                y = feature_key,
-                fill = feature_key,
-                color = feature_key)) +
-    geom_col(alpha = 0.5, width = 0.7) +
-    geom_linerange(aes(xmin = ci_low, xmax = ci_high),
-                   linewidth = 0.7) +
-    scale_x_continuous(name = "selection",
-                       limits = c(-0.1, 1.1),
-                       breaks = c(0, 0.5, 1),
-                       labels = c(0, 0.5, 1)) +
-    scale_y_discrete(limits = chris_levels,
-                     labels = chris_labels,
-                     drop = FALSE) +
-    scale_fill_manual(values = chris_ft_colors) +
-    scale_color_manual(values = chris_ft_colors) +
-    ggtitle(condition_titles[cond]) +
-    chris_theme
+# linear model for ratings and slider (0-100), logistic model for selected yes/no
+fit_test = function(d, outcome) {
+  model = if (outcome == "selected") glm(response ~ match, data = d, family = binomial)
+  else lm(response ~ match, data = d)
+  coefs = summary(model)$coefficients["match", ]
+  df = if (outcome == "selected") NA else df.residual(model)
+  crit = if (outcome == "selected") qnorm(.975) else qt(.975, df)
+  tibble(estimate = coefs[[1]], ci_low = coefs[[1]] - crit * coefs[[2]],
+         ci_high = coefs[[1]] + crit * coefs[[2]], statistic = coefs[[3]], df = df, p = coefs[[4]])
+}
+
+# small-sample check for selected yes/no with a binary match (Nadia, Qian)
+fisher_p = function(d, outcome) {
+  if (outcome != "selected" || !all(d$match %in% 0:1)) return(NA_real_)
+  tryCatch(fisher.test(table(d$match, d$response))$p.value, error = function(e) NA_real_)
+}
+
+format_p = function(p) ifelse(p < .001, "p < .001", paste0("p = ", sub("^0", "", sprintf("%.3f", p))))
+
+```
+
+```{r}
+
+results.hypotheses =
+  tests %>%
+  mutate(data = pmap(list(measure, feature, story), test_data),
+         fit = map2(data, outcome, fit_test),
+         n_match = map_int(data, ~ sum(.x$group == "match")),
+         n_no_match = map_int(data, ~ sum(.x$group == "no match")),
+         p_fisher = map2_dbl(data, outcome, fisher_p)) %>%
+  unnest(fit) %>%
+  mutate(
+    # Chris uses the age gap, where larger = less matched, so its predicted sign flips
+    expected_sign = if_else(predicted == "higher", 1, -1) * if_else(story == "Chris", -1, 1),
+    predicted_direction = sign(estimate) == expected_sign,
+    report = if_else(
+      outcome == "selected",
+      sprintf("OR = %.2f, 95%% CI [%.2f, %.2f], z = %.2f, %s",
+              exp(estimate), exp(ci_low), exp(ci_high), statistic, format_p(p)),
+      sprintf("b = %.2f, 95%% CI [%.2f, %.2f], t(%.0f) = %.2f, %s",
+              estimate, ci_low, ci_high, df, statistic, format_p(p)))) %>%
+  group_by(hypothesis) %>%
+  mutate(p_holm_within = p.adjust(p, "holm")) %>%          # across the 3 stories of each hypothesis
+  ungroup() %>%
+  mutate(p_holm_all = p.adjust(p, "holm"))                 # across all 15 contrasts
+
+# overview of all 15 contrasts
+results.hypotheses %>%
+  select(hypothesis, measure, demographic, predictor, n_match, n_no_match, report,
+         p_holm_within, p_holm_all, p_fisher, predicted_direction) %>%
+  mutate(across(starts_with("p_"), ~ round(.x, 3)))
+
+```
+
+### Table with all test results
+
+```{r}
+
+# helpers for the sections below
+hyp_data = function(h) results.hypotheses %>% filter(hypothesis == h) %>% pull(data) %>% bind_rows()
+
+hyp_stats = function(h) {
+  results.hypotheses %>%
+    filter(hypothesis == h) %>%
+    select(demographic, predictor, n_match, n_no_match, report, p_holm_within, p_holm_all, p_fisher, predicted_direction) %>%
+    mutate(across(starts_with("p_"), ~ round(.x, 3)))
+}
+
+describe_rating = function(d) {
+  d %>% group_by(demographic, group) %>%
+    summarise(n = n(), mean = round(mean(response), 2), sd = round(sd(response), 2), .groups = "drop")
+}
+
+describe_selected = function(d) {
+  d %>% group_by(demographic, group) %>%
+    summarise(n = n(), n_selected = sum(response), percent = round(100 * mean(response)), .groups = "drop")
+}
+
+# % plot: share of jurors selecting the critical action, by group (as in Wu et al.'s bars)
+plot_selected = function(d, title) {
+  d %>%
+    group_by(demographic, critical_label, group) %>%
+    summarise(n = n(), selected = mean(response), .groups = "drop") %>%
+    arrange(demographic) %>%
+    mutate(row = fct_rev(factor(paste0(group, " (n = ", n, ")"))),
+           panel = fct_inorder(paste0(demographic, ": ", critical_label)),
+           not_selected = 1 - selected) %>%
+    pivot_longer(c(selected, not_selected), names_to = "part", values_to = "share") %>%
+    mutate(part = factor(part, levels = c("selected", "not_selected")),
+           fill = if_else(part == "selected", as.character(group), "not selected")) %>%
+    ggplot(aes(x = share, y = row, fill = fill, group = part)) +
+    geom_col(width = 0.7, position = position_stack(reverse = TRUE)) +
+    geom_text(aes(label = if_else(share >= 0.06, scales::percent(share, accuracy = 1), ""),
+                  color = if_else(part == "selected", "white", "gray30")),
+              position = position_stack(vjust = 0.5, reverse = TRUE), size = 3.6) +
+    facet_wrap(~ panel, ncol = 1, scales = "free_y") +
+    scale_fill_manual(values = c(match_colors, "not selected" = "gray90"), breaks = names(match_colors)) +
+    scale_color_identity() +
+    scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.03))) +
+    labs(title = title, x = "% of jurors selecting the action", y = NULL, fill = NULL, caption = age_note) +
+    theme_hyp +
+    theme(panel.grid.major.y = element_blank(), plot.margin = margin(5.5, 14, 5.5, 5.5))
 }
 
 ```
 
-```{r fig.width = 11, fig.height = 5}
+### Relevance ratings
 
-legend_data = tibble(
-  feature_type = factor(feature_types[2:4], levels = feature_types[2:4]),
-  x = 1, y = 3:1
-)
+```{r fig.width = 8, fig.height = 6}
 
-p_legend = ggplot(legend_data,
-                  aes(x = x, y = y,
-                      color = feature_type)) +
-  geom_point(size = 2) +
-  geom_text(aes(label = feature_type),
-            hjust = 0,
-            nudge_x = 0.15,
-            size = 4) +
-  scale_color_manual(values = feature_type_colors) +
-  scale_x_continuous(limits = c(0.9, 2.5)) +
-  scale_y_continuous(limits = c(0.5, 3.5)) +
-  theme_void() +
-  theme(legend.position = "none")
+plot.relevance =
+  hyp_data("H1") %>%
+  ggplot(aes(x = demographic, y = response, color = group)) +
+  stat_summary(fun.data = mean_cl_boot, position = position_dodge(width = 0.5)) +
+  scale_y_continuous(limits = c(1, 7), breaks = c(1, 4, 7)) +
+  scale_color_manual(values = match_colors) +
+  labs(title = "Relevance ratings for defendant key demographic",
+       x = NULL, y = "Relevance rating", color = NULL) +
+  theme_hyp
 
-p1 = chris_pred_panel(data.rel, "relevance") +
-  theme(axis.text.y = element_markdown(size = 12)) +
-  inset_element(p_legend, left = -2.7, bottom = 0.85, right = -1, top = 1)
-p2 = chris_pred_panel(data.ctrl, "controllability")
-p3 = chris_pred_panel(data.norm, "normality")
+plot.relevance
 
-p4 = chris_sel_panel(data.undo, "undo")
-p5 = chris_sel_panel(data.same, "same")
-p6 = chris_sel_panel(data.diff, "different")
-
-p7 = ggplot(data.endorse %>%
-              filter(story == 'Chris') %>%
-              group_by(feature_key) %>%
-              summarise(mean = mean(response),
-                        ci_low = mean_cl_boot(response)$ymin,
-                        ci_high = mean_cl_boot(response)$ymax,
-                        .groups = 'drop') %>%
-              mutate(feature_key = factor(feature_key, levels = chris_levels)),
-            aes(x = mean, y = feature_key,
-                color = feature_key)) +
-  geom_pointrange(aes(xmin = ci_low, xmax = ci_high),
-                  size = 0.3, linewidth = 0.7) +
-  scale_x_continuous(name = "agreement",
-                     limits = c(-10, 110),
-                     breaks = c(0, 50, 100)) +
-  scale_y_discrete(limits = chris_levels,
-                   labels = chris_labels,
-                   drop = FALSE) +
-  scale_color_manual(values = chris_ft_colors) +
-  ggtitle(condition_titles["endorse"]) +
-  chris_theme
-
-p1 + p2 + p3 + p4 + p5 + p6 + p7 +
-  plot_layout(nrow = 1, widths = rep(1, 7))
-
-ggsave(str_c(figures_dir, "example_chris.pdf"),
-       width = 11, height = 5)
+describe_rating(hyp_data("H1"))
+hyp_stats("H1")
 
 ```
 
-```{r}
-all_colors = c(feature_type_colors,
-               'selected' = 'gray75',
-               'not selected' = 'gray95')
+### "Same as reasonable person" judgments
 
-bar_height = 0.3  # half-height of each bar
+```{r fig.width = 8, fig.height = 6}
+
+plot.same = plot_selected(hyp_data("H4"),
+                          "A reasonable person would also have...")
+
+plot.same
+
+describe_selected(hyp_data("H4"))
+hyp_stats("H4")
+
 ```
 
-Top bars: selected (dark gray) vs not selected (light gray)
+### "Different from reasonable person" judgments
 
-```{r}
+```{r fig.width = 8, fig.height = 6}
 
-data.chris_selection = bind_rows(data.undo, data.same, data.diff) %>%
-  filter(story == "Chris")
+plot.different = plot_selected(hyp_data("H5"), "A reasonable person would not have...")
 
-data.chris_selection_total = data.chris_selection %>%
-  group_by(condition) %>%
-  summarise(prop_selected = mean(response), .groups = "drop")
+plot.different
+describe_selected(hyp_data("H5"))
+hyp_stats("H5")
 
-data.chris_selection_prop = data.chris_selection %>%
-  filter(response == 1) %>%
-  count(condition, feature_type) %>%
-  group_by(condition) %>%
-  mutate(prop = n / sum(n)) %>%
+```
+
+### Standard endorsements
+
+```{r fig.width = 8, fig.height = 4}
+
+data.endorse.plot =
+  bind_rows("(A) demographic-specific standard" = hyp_data("H2"),
+            "(B) generic standard" = hyp_data("H3"),
+            .id = "standard")
+
+plot.endorse =
+  data.endorse.plot %>%
+  ggplot(aes(x = demographic, y = response, color = group, fill = group)) +
+  geom_violin(alpha = 0.15, color = NA, width = 0.8, position = position_dodge(width = 0.8)) +
+  stat_summary(fun.data = mean_cl_boot, position = position_dodge(width = 0.8)) +
+  facet_wrap(~ standard) +
+  scale_y_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
+  scale_color_manual(values = match_colors, aesthetics = c("color", "fill")) +
+  labs(title = "Endorsement of each reasonable person standard",
+       x = NULL, y = "agreement (0-100)", color = NULL, fill = NULL, caption = age_note) +
+  theme_hyp
+
+plot.endorse
+
+data.endorse.plot %>%
+  group_by(standard) %>% group_modify(~ describe_rating(.x)) %>%
   ungroup()
 
-```
+bind_rows(H2 = hyp_stats("H2"), H3 = hyp_stats("H3"), .id = "hypothesis")
 
-```{r}
-data.top_bar = data.chris_selection_total %>%
-  rowwise() %>%
-  reframe(condition = condition,
-          category = c("selected", "not selected"),
-          prop = c(prop_selected, 1 - prop_selected)) %>%
-  mutate(condition = factor(condition, levels = conditions),
-         ypos = 2) %>%
-  arrange(condition, desc(category == "selected")) %>%
-  group_by(condition) %>%
-  mutate(xmax = cumsum(prop),
-         xmin = xmax - prop,
-         xmid = (xmin + xmax) / 2) %>%
-  ungroup()
-
-top_bar_labels = tibble(
-  condition = factor(c("undo", "undo",
-                       "same", "same",
-                       "different", "different"),
-                     levels = conditions),
-  label = c("CHANGED", "NOT CHANGED",
-            "SAME", "NOT THE SAME",
-            "DIFFERENT", "NOT DIFFERENT"),
-  x = c(0, 1, 0, 1, 0, 1),
-  hjust = c(0, 1, 0, 1, 0, 1),
-  label_color = rep(c("gray50", "gray75"), 3)
-)
-```
-
-Bottom bars: feature type breakdown
-
-```{r}
-data.bottom_bar = data.chris_selection_prop %>%
-  mutate(category = as.character(feature_type),
-         ypos = 1) %>%
-  arrange(condition, feature_type) %>%
-  group_by(condition) %>%
-  mutate(xmax = cumsum(prop),
-         xmin = xmax - prop,
-         xmid = (xmin + xmax) / 2,
-         pct_label = round_percent(prop)) %>%
-  ungroup()
-
-bottom_bar_labels = data.bottom_bar %>%
-  filter(condition == "same") %>%
-  mutate(xlabel = xmid,
-         label_color = feature_type_colors[as.character(feature_type)])
-```
-
-Zoom lines:
-
-```{r}
-# left edge (0, top) to (0, bottom)
-# right edge (selected, top) to (1, bottom)
-data.zoom = data.chris_selection_total %>%
-  transmute(condition,
-            x_right = prop_selected,
-            x_left = 0)
-```
-
-Generating plot:
-
-```{r}
-p_selections = ggplot() +
-  # top bars
-  geom_rect(data = data.top_bar,
-            aes(xmin = xmin,
-                xmax = xmax,
-                ymin = ypos - bar_height,
-                ymax = ypos + bar_height,
-                fill = category),
-            color = "gray70", 
-            linewidth = 0.4) +
-  geom_text_repel(data = data.top_bar,
-                  aes(x = xmid,
-                      y = ypos,
-                      label = percent(prop, accuracy = 1)),
-                  direction = "x",
-                  point.size = NA,
-                  box.padding = 0.1,
-                  size = 3.5,
-                  color = "black") +
-  # bottom bars
-  geom_rect(data = data.bottom_bar,
-            aes(xmin = xmin,
-                xmax = xmax,
-                ymin = ypos - bar_height,
-                ymax = ypos + bar_height,
-                fill = category),
-            color = "gray70",
-            linewidth = 0.4) +
-  geom_text_repel(data = data.bottom_bar,
-                  aes(x = xmid,
-                      y = ypos,
-                      label = pct_label),
-                  direction = "x",
-                  point.size = NA,
-                  box.padding = 0.1,
-                  size = 3.5) +
-  # zoom lines
-  geom_segment(data = data.zoom,
-               aes(x = x_left,
-                   xend = x_left,
-                   y = 2 - bar_height,
-                   yend = 1 + bar_height),
-               color = "gray70",
-               linewidth = 0.4) +
-  geom_segment(data = data.zoom,
-               aes(x = x_right,
-                   xend = 1,
-                   y = 2 - bar_height,
-                   yend = 1 + bar_height),
-               color = "gray70",
-               linewidth = 0.4) +
-  # top bar labels
-  geom_text(data = top_bar_labels,
-            aes(x = x,
-                y = 2 + bar_height + 0.08,
-                label = label,
-                hjust = hjust,
-                color = label_color),
-            vjust = 0,
-            size = 3,
-            fontface = "bold") +
-  # bottom bar labels
-  geom_text(data = bottom_bar_labels,
-            aes(x = xlabel,
-                y = 0.45,
-                label = toupper(feature_type),
-                color = label_color),
-            fontface = "bold",
-            size = 3) +
-  # formatting
-  facet_wrap(~ condition, nrow = 1,
-             labeller = as_labeller(condition_labels)) +
-  scale_fill_manual(values = all_colors) +
-  scale_color_identity() +
-  scale_y_continuous(limits = c(0.3, 2.7)) +
-  coord_cartesian(clip = "off") +
-  theme(legend.position = "none",
-        strip.background = element_blank(),
-        strip.text = element_markdown(
-          size = 12,
-          margin = margin(t = 0, b = 0.1, unit = "cm")),
-        axis.title = element_blank(),
-        axis.text = element_blank(),
-        axis.ticks = element_blank(),
-        axis.line = element_blank(),
-        plot.margin = margin(0, 0, 0, 0),
-        panel.spacing = unit(1, "lines"))
-```
-
-#### Endorse density plot
-
-```{r}
-data.endorse.summary = as.data.frame(
-  emmeans(lmer(response ~ feature_type + (1 | id),
-               data = data.endorse %>% filter(story == "Chris")),
-          ~ feature_type)) %>%
-  rename(mean = emmean, ci_low = lower.CL, ci_high = upper.CL) %>%
-  select(feature_type, mean, ci_low, ci_high)
-
-p_endorse = ggplot(data.endorse,
-                   aes(x = feature_type,
-                       y = response)) +
-  geom_violin(aes(fill = feature_type),
-              color = NA,
-              alpha = 0.3) +
-  geom_pointrange(data = data.endorse.summary,
-                  aes(y = mean,
-                      ymin = ci_low,
-                      ymax = ci_high,
-                      color = feature_type),
-                  size = 0.2,
-                  linewidth = 0.7) +
-  facet_wrap(~ "endorse",
-             labeller = as_labeller(condition_labels)) +
-  scale_fill_manual(values = feature_type_colors) +
-  scale_color_manual(values = feature_type_colors) +
-  scale_x_discrete(labels = c(
-    "generic" = "generic",
-    "demographics" = "demogr.",
-    "dispositions" = "dispos.")) +
-  scale_y_continuous(limits = c(0, 110),
-                     breaks = c(0, 50, 100)) +
-  coord_cartesian(ylim = c(0, 110)) +
-  theme(legend.position = "none",
-        strip.background = element_blank(),
-        strip.text = element_markdown(
-          size = 12,
-          margin = margin(t = 0, b = 0.1, unit = "cm")),
-        axis.title = element_blank(),
-        axis.text.x = element_text(size = 10),
-        axis.text.y = element_text(size = 10),
-        plot.margin = margin(0, 0, 0, 0.5, unit = "lines"))
-```
-
-#### Coefficient plots
-
-Odds ratios (for undo, same, and different):
-
-```{r}
-p_odds = ggplot(CI_95_all %>%
-                  filter(condition != "endorse"),
-                aes(x = predictor,
-                    y = mean)) +
-  geom_hline(yintercept = 1,
-             linetype = "dashed",
-             color = "grey50") +
-  geom_pointrange(aes(ymin = l95, ymax = u95),
-                  size = 0.3,
-                  linewidth = 0.7,
-                  color = 'gray30') +
-  coord_flip(clip = "off") +
-  facet_wrap(~ condition, nrow = 1,
-             labeller = as_labeller(condition_labels)) +
-  scale_y_continuous(name = "odds ratio",
-                     limits = c(-0.5, 5.25),
-                     breaks = seq(0, 5)) +
-  theme(element_text(size = 12),
-        legend.position = "none",
-        strip.background = element_blank(),
-        strip.text = element_blank(),
-        axis.title.y = element_blank(),
-        axis.ticks.y = element_blank(),
-        axis.text = element_text(
-          size = 12, color = "black"),
-        panel.border = element_rect(
-          color = "black", fill = NA, linewidth = 0.4),
-        panel.grid.major.x = element_line(),
-        panel.grid.major.y = element_line(),
-        panel.spacing = unit(1, "lines"),
-        plot.margin = margin(0.3, 0, 0, 0, unit = "cm"))
-```
-
-Coefficients (for endorse):
-
-```{r}
-p_coeff = ggplot(CI_95_all %>%
-                   filter(condition == "endorse"),
-                 aes(x = predictor,
-                     y = mean)) +
-  geom_hline(yintercept = 0,
-             linetype = "dashed",
-             color = "grey50") +
-  geom_pointrange(aes(ymin = l95, ymax = u95),
-                  size = 0.3,
-                  linewidth = 0.7,
-                  color = 'gray30') +
-  coord_flip(clip = "off") +
-  facet_wrap(~ condition, nrow = 1,
-             labeller = as_labeller(condition_labels)) +
-  scale_y_continuous(name = "coefficient",
-                     limits = c(-2, 12.5),
-                     breaks = c(0, 3, 6, 9, 12)) +
-  theme(element_text(size = 12),
-        legend.position = "none",
-        strip.background = element_blank(),
-        strip.text = element_blank(),
-        axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        axis.ticks.y = element_blank(),
-        axis.text.x = element_text(
-          size = 12, color = "black"),
-        panel.border = element_rect(
-          color = "black", fill = NA, linewidth = 0.4),
-        panel.grid.major.x = element_line(),
-        panel.grid.major.y = element_line(),
-        panel.spacing = unit(1, "lines"),
-        plot.margin = margin(0.3, 0, 0, 1, unit = "lines"))
-```
-
-#### Model scatterplots
-
-Undo, same, and different conditions:
-
-```{r}
-model_predictions.chris = model_predictions %>% filter(story == "Chris")
-
-model_metrics.chris = model_predictions.chris %>%
-  group_by(condition) %>%
-  summarise(r = cor(predicted, actual),
-            rmse = sqrt(mean((predicted - actual)^2)),
-            .groups = "drop") %>%
-  mutate(label = str_c("r = ", round(r, 2), "\nRMSE = ", round(rmse, 2)))
-
-p_scatter_left = ggplot(model_predictions.chris %>%
-                          filter(condition != "endorse"),
-                        aes(x = predicted, y = actual)) +
-  geom_abline(slope = 1, intercept = 0,
-              linetype = "dashed", color = "grey50") +
-  geom_point(alpha = 0.5, size = 1.5) +
-  geom_text(data = model_metrics.chris %>%
-              filter(condition != "endorse"),
-            aes(x = 0, y = 1.05, label = label),
-            hjust = 0, vjust = 1,
-            size = 3.5, lineheight = 0.9) +
-  facet_wrap2(~ condition, nrow = 1,
-              axes = "y", remove_labels = "x") +
-  scale_x_continuous(name = "predicted selection", breaks = c(0, 0.5, 1)) +
-  scale_y_continuous(name = "selection", breaks = c(0, 0.5, 1)) +
-  coord_fixed(ratio = 1, xlim = c(0, 1), ylim = c(0, 1), clip = "off") +
-  theme(text = element_text(size = 12),
-        strip.background = element_blank(),
-        strip.text = element_blank(),
-        plot.margin = margin(0.3, 0, 0, 0, unit = "cm"),
-        panel.spacing = unit(1, "lines"))
-
-```
-
-Endorse condition:
-
-```{r}
-p_scatter_right = ggplot(model_predictions.chris %>%
-                           filter(condition == "endorse"),
-                         aes(x = predicted, y = actual)) +
-  geom_abline(slope = 1, intercept = 0,
-              linetype = "dashed", color = "grey50") +
-  geom_point(alpha = 0.5, size = 1.5) +
-  geom_text(data = model_metrics.chris %>%
-              filter(condition == "endorse"),
-            aes(x = 0, y = 105, label = label),
-            hjust = 0, vjust = 1,
-            size = 3.5, lineheight = 0.9) +
-  facet_wrap(~ condition, nrow = 1) +
-  scale_x_continuous(name = "predicted agreement", breaks = c(0, 50, 100)) +
-  scale_y_continuous(name = "agreement", breaks = c(0, 50, 100)) +
-  coord_fixed(ratio = 1, xlim = c(0, 100), ylim = c(0, 100), clip = "off") +
-  theme(text = element_text(size = 12),
-        strip.background = element_blank(),
-        strip.text = element_blank(),
-        panel.spacing = unit(1, "lines"),
-        plot.margin = margin(0.3, 0, 0, 1, unit = "lines"))
-```
-
-```{r fig.height = 6, fig.width = 11}
-(p_selections + (p_endorse / plot_spacer() + plot_layout(heights = c(20, 1))) +
-  plot_layout(nrow = 1, widths = c(3.5, 1))) /
-  (p_odds + p_coeff +
-    plot_layout(nrow = 1, widths = c(3, 1))) /
-  (p_scatter_left + p_scatter_right +
-    plot_layout(nrow = 1, widths = c(3.5, 1))) +
-  plot_layout(heights = c(1.25, 1, 2.5))
-
-ggsave(str_c(figures_dir, "exp2_chris.pdf"),
-       width = 11, height = 6)
 ```
 
 # Session info
